@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using RestaurantOrderApi.Models;
+using RestaurantOrderApi.Middleware;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -126,9 +127,14 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+// Custom middleware (order matters!)
+app.UseGlobalErrorHandler();    // 1. Catch all errors first
+app.UseCorrelationId();          // 2. Add correlation ID for tracking
+app.UseRequestTiming();          // 3. Measure request duration
+app.UseRequestLogging();         // 4. Log requests and responses
+
 // CORS moet voor UseAuthorization komen
 app.UseCors("AllowReactApp");
-
 
 app.UseAuthentication();
 app.UseAuthorization();
