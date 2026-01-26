@@ -1,17 +1,121 @@
 using Microsoft.EntityFrameworkCore;
 using RestaurantOrderApi.Models;
+using System.Text.Json.Serialization;
+using Microsoft.Extensions.Logging;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using System.Security.Cryptography;
+using System.Security.Claims;
+// using RestaurantOrderApi.Services.JWT;
 
-var builder = WebApplication.CreateBuilder(args);
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
+
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
+        options.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
+    });
+// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
+builder.Services.AddEndpointsApiExplorer();
+
+// JWT Swagger configuration (commented out until JWT is enabled)
+builder.Services.AddSwaggerGen(
+    // c =>
+// {
+//     // Add JWT Authentication support in Swagger
+//     c.AddSecurityDefinition("Bearer", new Microsoft.OpenApi.Models.OpenApiSecurityScheme
+//     {
+//         Name = "Authorization",
+//         Type = Microsoft.OpenApi.Models.SecuritySchemeType.ApiKey,
+//         Scheme = "Bearer",
+//         BearerFormat = "JWT",
+//         In = Microsoft.OpenApi.Models.ParameterLocation.Header,
+//         Description = "JWT Authorization header using the Bearer scheme. Example: 'Bearer {token}'"
+//     });
+
+//     c.AddSecurityRequirement(new Microsoft.OpenApi.Models.OpenApiSecurityRequirement
+//     {
+//         {
+//             new Microsoft.OpenApi.Models.OpenApiSecurityScheme
+//             {
+//                 Reference = new Microsoft.OpenApi.Models.OpenApiReference
+//                 {
+//                     Type = Microsoft.OpenApi.Models.ReferenceType.SecurityScheme,
+//                     Id = "Bearer"
+//                 }
+//             },
+//             new string[] { }
+//         }
+//     });
+// }
+);
+
+// Database configuration
 builder.Services.AddDbContext<RestaurantDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
-// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+// Register repositories
 
-var app = builder.Build();
+
+// Register services
+
+
+// CORS configuratie voor frontend
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowReactApp", policy =>
+    {
+        policy
+            .WithOrigins("http://localhost:3000")
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials(); // REQUIRED for cookies
+    });
+});
+
+// Add authentication services
+// builder.Services.AddAuthentication(options =>
+// {
+//     options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+//     options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+// })
+// .AddJwtBearer(options =>
+// {
+//     options.Events = new JwtBearerEvents
+//     {
+//         OnMessageReceived = context =>
+//         {
+//             // Look for token in cookie first
+//             if (context.Request.Cookies.ContainsKey("jwt"))
+//             {
+//                 context.Token = context.Request.Cookies["jwt"];
+//             }
+//             return Task.CompletedTask;
+//         }
+//     };
+
+//     options.TokenValidationParameters = new TokenValidationParameters
+//     {
+//         ValidateIssuer = true,
+//         ValidateAudience = true,
+//         ValidateLifetime = true,
+//         ValidateIssuerSigningKey = true,
+//         ValidIssuer = "RestaurantOrderApi",
+//         ValidAudience = "RestaurantOrderApiClient",
+//         IssuerSigningKey = new ECDsaSecurityKey(JwtKeyHelper.GetPublicKey()),
+//         RoleClaimType = ClaimTypes.Role
+//     };
+// });
+
+
+// builder.Services.AddAuthorization();
+
+
+
+WebApplication app = builder.Build();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
@@ -22,29 +126,43 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
-var summaries = new[]
-{
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
+// CORS moet voor UseAuthorization komen
+app.UseCors("AllowReactApp");
 
-app.MapGet("/weatherforecast", () =>
+
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapControllers();
+
+// Apply migrations and seed initial data
+using (IServiceScope scope = app.Services.CreateScope())
 {
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast")
-.WithOpenApi();
+    RestaurantDbContext context = scope.ServiceProvider.GetRequiredService<RestaurantDbContext>();
+    
+    // Apply pending migrations
+    try
+    {
+        context.Database.Migrate();
+    }
+    catch (Exception ex)
+    {
+        // Log migration errors but don't crash the app
+        var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+        logger.LogError(ex, "An error occurred while migrating the database.");
+    }
+}
+
+// using var ecdsa = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+
+// var privateKey = Convert.ToBase64String(ecdsa.ExportPkcs8PrivateKey());
+// var publicKey  = Convert.ToBase64String(ecdsa.ExportSubjectPublicKeyInfo());
+
+// Console.WriteLine("PRIVATE:");
+// Console.WriteLine(privateKey);
+// Console.WriteLine("PUBLIC:");
+// Console.WriteLine(publicKey);
+
 
 app.Run();
 
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}
