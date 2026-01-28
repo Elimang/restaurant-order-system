@@ -43,9 +43,11 @@ public class RestaurantDbContext : DbContext
             entity.HasKey(e => e.Id);
             entity.Property(e => e.DisplayNumber).IsRequired();
             entity.Property(e => e.AccessCode).IsRequired();
-            entity.Property(e => e.Status)
-                .HasConversion<string>();
+            entity.Property(e => e.QrCodeUrl);
             entity.Property(e => e.CreatedAt)
+                .HasColumnType("timestamp with time zone")
+                .HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(e => e.UpdatedAt)
                 .HasColumnType("timestamp with time zone")
                 .HasDefaultValueSql("CURRENT_TIMESTAMP");
         });
