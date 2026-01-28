@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using RestaurantOrderApi.Exceptions;
 
 namespace RestaurantOrderApi.Middleware;
 
@@ -27,22 +28,70 @@ public class GlobalErrorHandlerMiddleware
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "An unhandled exception occurred while processing request {Method} {Path}",
-                context.Request.Method, context.Request.Path);
+            // Log at appropriate level based on exception type
+            LogException(ex, context);
 
             await HandleExceptionAsync(context, ex);
+        }
+    }
+
+    private void LogException(Exception exception, HttpContext context)
+    {
+        var method = context.Request.Method;
+        var path = context.Request.Path;
+
+        switch (exception)
+        {
+            case NotFoundException:
+                _logger.LogInformation("Resource not found: {Method} {Path} - {Message}",
+                    method, path, exception.Message);
+                break;
+
+            case ValidationException:
+                _logger.LogWarning("Validation failed: {Method} {Path} - {Message}",
+                    method, path, exception.Message);
+                break;
+
+            case ConflictException:
+                _logger.LogWarning("Conflict occurred: {Method} {Path} - {Message}",
+                    method, path, exception.Message);
+                break;
+
+            case UnauthorizedException:
+            case ForbiddenException:
+                _logger.LogWarning("Authorization failed: {Method} {Path} - {Message}",
+                    method, path, exception.Message);
+                break;
+
+            default:
+                // Only log unexpected exceptions as errors
+                _logger.LogError(exception, "Unexpected error occurred while processing request {Method} {Path}",
+                    method, path);
+                break;
         }
     }
 
     private async Task HandleExceptionAsync(HttpContext context, Exception exception)
     {
         context.Response.ContentType = "application/json";
-        context.Response.StatusCode = (int)HttpStatusCode.InternalServerError;
+
+        // Map exception types to HTTP status codes
+        var (statusCode, message) = exception switch
+        {
+            NotFoundException => (HttpStatusCode.NotFound, exception.Message),
+            ValidationException => (HttpStatusCode.BadRequest, exception.Message),
+            UnauthorizedException => (HttpStatusCode.Unauthorized, exception.Message),
+            ForbiddenException => (HttpStatusCode.Forbidden, exception.Message),
+            ConflictException => (HttpStatusCode.Conflict, exception.Message),
+            _ => (HttpStatusCode.InternalServerError, "An error occurred while processing your request.")
+        };
+
+        context.Response.StatusCode = (int)statusCode;
 
         var response = new ErrorResponse
         {
-            StatusCode = context.Response.StatusCode,
-            Message = "An error occurred while processing your request.",
+            StatusCode = (int)statusCode,
+            Message = message,
             Details = _environment.IsDevelopment() ? exception.Message : null,
             StackTrace = _environment.IsDevelopment() ? exception.StackTrace : null
         };

@@ -12,7 +12,7 @@ using RestaurantOrderApi.Models;
 namespace RestaurantOrderApi.Migrations
 {
     [DbContext(typeof(RestaurantDbContext))]
-    [Migration("20260126030752_InitialCreate")]
+    [Migration("20260127181949_InitialCreate")]
     partial class InitialCreate
     {
         /// <inheritdoc />
@@ -188,16 +188,16 @@ namespace RestaurantOrderApi.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasDefaultValueSql("CURRENT_TIMESTAMP");
 
-                    b.Property<string>("DisplayNumber")
-                        .IsRequired()
-                        .HasColumnType("text");
+                    b.Property<int>("DisplayNumber")
+                        .HasColumnType("integer");
 
                     b.Property<string>("QrCodeUrl")
                         .HasColumnType("text");
 
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasColumnType("text");
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
 
                     b.HasKey("Id");
 

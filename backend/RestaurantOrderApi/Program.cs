@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using RestaurantOrderApi.Models;
 using RestaurantOrderApi.Middleware;
+using RestaurantOrderApi.Services;
+using RestaurantOrderApi.Repositories;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -59,10 +61,10 @@ builder.Services.AddDbContext<RestaurantDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 // Register repositories
-
+builder.Services.AddScoped<ITableRepository, TableRepository>();
 
 // Register services
-
+builder.Services.AddScoped<ITableService, TableService>();
 
 // CORS configuratie voor frontend
 builder.Services.AddCors(options =>

@@ -29,33 +29,16 @@ public class TableRepository : ITableRepository
         return table;
     }
 
-    public async Task<Table?> UpdateAsync(int id, Table table)
+    public async Task<Table> UpdateAsync(Table table)
     {
-        Table? existingTable = await _context.Tables.FindAsync(id);
-        if (existingTable == null)
-        {
-            return null;
-        }
-
-        existingTable.DisplayNumber = table.DisplayNumber;
-        existingTable.AccessCode = table.AccessCode;
-        existingTable.QrCodeUrl = table.QrCodeUrl;
-        existingTable.Status = table.Status;
-
+        _context.Tables.Update(table);
         await _context.SaveChangesAsync();
-        return existingTable;
+        return table;
     }
 
-    public async Task<bool> DeleteAsync(int id)
+    public async Task DeleteAsync(Table table)
     {
-        Table? table = await _context.Tables.FindAsync(id);
-        if (table == null)
-        {
-            return false;
-        }
-
         _context.Tables.Remove(table);
         await _context.SaveChangesAsync();
-        return true;
     }
 }
