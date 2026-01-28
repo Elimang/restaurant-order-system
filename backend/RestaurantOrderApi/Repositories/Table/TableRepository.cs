@@ -41,4 +41,14 @@ public class TableRepository : ITableRepository
         _context.Tables.Remove(table);
         await _context.SaveChangesAsync();
     }
+
+    public async Task<bool> ExistsByDisplayNumberAsync(int displayNumber)
+    {
+        return await _context.Tables.AnyAsync(t => t.DisplayNumber == displayNumber);
+    }
+
+    public async Task<bool> ExistsByAccessCodeAsync(string accessCode)
+    {
+        return await _context.Tables.AnyAsync(t => t.AccessCode == accessCode);
+    }
 }

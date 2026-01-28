@@ -16,7 +16,7 @@ public class TableService : ITableService
 
     public async Task<IEnumerable<TableDto>> GetAllTablesAsync()
     {
-        var tables = await _tableRepository.GetAllAsync();
+        IEnumerable<Table>? tables = await _tableRepository.GetAllAsync();
         return tables.Select(t => new TableDto
         {
             Id = t.Id,
@@ -49,7 +49,17 @@ public class TableService : ITableService
 
     public async Task<TableDto> CreateTableAsync(CreateTableDto createTableDto)
     {
-        Table table = new Table
+        if (await _tableRepository.ExistsByDisplayNumberAsync(createTableDto.DisplayNumber))
+        {
+            throw new ConflictException($"Table with number {createTableDto.DisplayNumber} already exists.");
+        }
+
+        if (await _tableRepository.ExistsByAccessCodeAsync(createTableDto.AccessCode))
+        {
+            throw new ConflictException($"Table with access code {createTableDto.AccessCode} already exists.");
+        }
+
+        var table = new Table
         {
             DisplayNumber = createTableDto.DisplayNumber,
             AccessCode = createTableDto.AccessCode,
@@ -74,7 +84,7 @@ public class TableService : ITableService
     public async Task<TableDto> UpdateTableAsync(int id, UpdateTableDto updateTableDto)
     {
         // Validate at least one field is provided
-        if (updateTableDto.DisplayNumber == null && 
+        if (!updateTableDto.DisplayNumber.HasValue && 
             updateTableDto.AccessCode == null && 
             updateTableDto.QrCodeUrl == null)
         {
@@ -82,8 +92,26 @@ public class TableService : ITableService
         }
 
         // Fetch existing table
-        var existingTable = await _tableRepository.GetByIdAsync(id)
+        Table? existingTable = await _tableRepository.GetByIdAsync(id)
             ?? throw new NotFoundException($"Table with ID {id} not found.");
+
+        if (updateTableDto.DisplayNumber.HasValue && 
+        updateTableDto.DisplayNumber.Value != existingTable.DisplayNumber)
+        {
+            if (await _tableRepository.ExistsByDisplayNumberAsync(updateTableDto.DisplayNumber.Value))
+            {
+                throw new ConflictException($"Table with number {updateTableDto.DisplayNumber.Value} already exists.");
+            }
+        }
+
+        if (updateTableDto.AccessCode != null && 
+        updateTableDto.AccessCode != existingTable.AccessCode)
+        {
+            if (await _tableRepository.ExistsByAccessCodeAsync(updateTableDto.AccessCode))
+            {
+                throw new ConflictException($"Table with access code {updateTableDto.AccessCode} already exists.");
+            }
+        }
 
         // Update only provided fields
         if (updateTableDto.DisplayNumber.HasValue)
@@ -104,7 +132,7 @@ public class TableService : ITableService
         existingTable.UpdatedAt = DateTime.UtcNow;
 
         // Save updated entity
-        var updatedTable = await _tableRepository.UpdateAsync(existingTable);
+        Table? updatedTable = await _tableRepository.UpdateAsync(existingTable);
 
         return new TableDto
         {
@@ -119,7 +147,7 @@ public class TableService : ITableService
 
     public async Task<bool> DeleteTableAsync(int id)
     {
-        var table = await _tableRepository.GetByIdAsync(id);
+        Table? table = await _tableRepository.GetByIdAsync(id);
         if (table == null)
         {
             throw new NotFoundException($"Table with ID {id} not found.");

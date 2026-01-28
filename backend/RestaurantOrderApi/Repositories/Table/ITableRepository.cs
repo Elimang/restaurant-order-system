@@ -9,4 +9,6 @@ public interface ITableRepository
     Task<Table> AddAsync(Table table);
     Task<Table> UpdateAsync(Table table);
     Task DeleteAsync(Table table);
+    Task<bool> ExistsByDisplayNumberAsync(int displayNumber);
+    Task<bool> ExistsByAccessCodeAsync(string accessCode);
 }

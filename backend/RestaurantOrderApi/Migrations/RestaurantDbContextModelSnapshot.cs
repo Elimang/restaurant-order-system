@@ -198,6 +198,12 @@ namespace RestaurantOrderApi.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AccessCode")
+                        .IsUnique();
+
+                    b.HasIndex("DisplayNumber")
+                        .IsUnique();
+
                     b.ToTable("Tables");
                 });
 

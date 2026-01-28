@@ -41,8 +41,8 @@ public class RestaurantDbContext : DbContext
         modelBuilder.Entity<Table>(entity =>
         {
             entity.HasKey(e => e.Id);
-            entity.Property(e => e.DisplayNumber).IsRequired();
-            entity.Property(e => e.AccessCode).IsRequired();
+            entity.HasIndex(e => e.DisplayNumber).IsUnique();
+            entity.HasIndex(e => e.AccessCode).IsUnique();
             entity.Property(e => e.QrCodeUrl);
             entity.Property(e => e.CreatedAt)
                 .HasColumnType("timestamp with time zone")
